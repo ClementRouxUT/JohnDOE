@@ -1,7 +1,7 @@
 /* JohnDOE web — user interface. All calculations run in worker.js (Python/Pyodide).
    The study (.jdoe dictionary) lives here and is sent with every call. */
 "use strict";
-const VERSION = "1.0.0";
+const VERSION = "1.0.1";
 const STORE_KEY = "johndoe-web-state-v1";
 const LANG_KEY = "johndoe-lang";
 const MODES = ["mcf", "doehlert", "mixture"];
@@ -1025,7 +1025,11 @@ function graphVisibility() {
   $("grCircleL").style.display = procContour ? "" : "none";
   $("grHexL").style.display = procContour ? "" : "none";
   $("grFixed").closest(".card").style.display = usesFixed(g.kind) ? "" : "none";
-  $("grSub").style.display = kindOf() === "mcf" ? "none" : "";
+  // experimental points are only drawn on these graphs
+  const withPoints = ["boxplot", "contour", "surface", "variance", "desir", "ternary"];
+  $("grPointsL").style.display = withPoints.indexOf(g.kind) >= 0 ? "" : "none";
+  // Colours / Limit / Zone: contour plot only
+  $("grSub").style.display = g.kind === "contour" ? "" : "none";
 }
 function curLimit() {
   const g = S.gr;
@@ -1098,12 +1102,13 @@ async function redraw() {
 function drawFig(fig) {
   const el = $("plot");
   const layout = fig.layout;
-  const square = !!layout.square;
   delete layout.square;
-  let h = Math.max(460, Math.min(window.innerHeight - 190, 900));
-  if (square) h = Math.max(420, Math.min(h, el.clientWidth * 0.82));
+  // square figure: side = available width, limited by the window height
+  const avail = el.parentElement.clientWidth - 24;
+  const side = Math.round(Math.max(360, Math.min(avail, window.innerHeight - 150, 900)));
   if (!plotHasFig) el.innerHTML = "";
-  el.style.height = h + "px";
+  el.style.width = side + "px";
+  el.style.height = side + "px";
   layout.autosize = true;
   Plotly.react(el, fig.data, layout, { responsive: true, displaylogo: false,
     toImageButtonOptions: { filename: safeName(S.P.title) + "_" + S.gr.kind } });
