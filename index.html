@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d3557">
+<title>JohnDOE — Plans d'expériences</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231d3557'/%3E%3Cpath d='M14 50 L14 14 L50 14 L50 50 Z' stroke='%23f1c453' stroke-width='3' fill='none'/%3E%3Ccircle cx='14' cy='14' r='5' fill='%23fff'/%3E%3Ccircle cx='50' cy='14' r='5' fill='%23fff'/%3E%3Ccircle cx='14' cy='50' r='5' fill='%23fff'/%3E%3Ccircle cx='50' cy='50' r='5' fill='%23fff'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23f1c453'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">JohnDOE <span class="sub" data-i18n="subtitle">Plans d'expériences</span></div>
+  <div class="actions">
+    <div class="menu-wrap">
+      <button id="btnFile" class="btn" aria-haspopup="true">☰ <span data-i18n="files">Fichiers</span></button>
+      <div id="fileMenu" class="menu" hidden>
+        <button data-act="new" data-i18n="m_new">Nouvelle étude</button>
+        <button data-act="open" data-i18n="m_open">Ouvrir une étude (.jdoe)…</button>
+        <button data-act="save" data-i18n="m_save">Enregistrer l'étude (.jdoe)</button>
+        <hr>
+        <button data-act="importCsv" data-i18n="m_import">Importer la feuille de saisie (CSV)…</button>
+        <button data-act="exportCsv" data-i18n="m_export">Exporter la feuille de saisie (CSV)</button>
+        <button data-act="report" data-i18n="m_report">Exporter le rapport (HTML)</button>
+        <button data-act="png" data-i18n="m_png">Exporter le graphique (PNG)</button>
+        <hr>
+        <div class="menu-title" data-i18n="examples">Exemples</div>
+        <button data-act="ex:screening" data-i18n="ex_screening">Criblage 2^(5-1) (MCF)</button>
+        <button data-act="ex:ccd" data-i18n="ex_ccd">Rendement de réaction, composite centré</button>
+        <button data-act="ex:doehlert" data-i18n="ex_doehlert">Doehlert à 2 facteurs</button>
+        <button data-act="ex:mixture" data-i18n="ex_mixture">Mélange à 3 constituants</button>
+        <hr>
+        <button data-act="reset" data-i18n="reset">Tout réinitialiser</button>
+      </div>
+    </div>
+    <button id="btnStop" class="btn danger" hidden>■ <span data-i18n="stop">Stop</span></button>
+    <button id="btnLang" class="btn ghost" title="Language">EN</button>
+  </div>
+</header>
+
+<div id="files" class="filesline"></div>
+
+<nav class="tabs" role="tablist">
+  <button class="tab" data-tab="study" data-i18n="tab_study">1. Étude</button>
+  <button class="tab" data-tab="design" data-i18n="tab_design">2. Plan</button>
+  <button class="tab" data-tab="sheet" data-i18n="tab_sheet">3. Feuille de saisie</button>
+  <button class="tab" data-tab="analysis" data-i18n="tab_analysis">4. Analyse</button>
+  <button class="tab" data-tab="graphs" data-i18n="tab_graphs">5. Graphiques</button>
+  <button class="tab" data-tab="optim" data-i18n="tab_optim">6. Optimisation</button>
+  <button class="tab" data-tab="help" data-i18n="tab_help">Aide</button>
+</nav>
+
+<main class="main">
+  <!-- ============================== 1. study ============================== -->
+  <section id="study" class="tabpanel" hidden>
+    <div class="card">
+      <div class="opts">
+        <label class="grow"><span data-i18n="title">Titre de l'étude :</span>
+          <input id="stTitle" class="txt grow"></label>
+      </div>
+      <h3 data-i18n="study_type">Type d'étude</h3>
+      <div class="opts">
+        <label><input type="radio" name="stKind" value="mcf"> <span data-i18n="k_mcf">MCF (matrice factorielle)</span></label>
+        <label><input type="radio" name="stKind" value="doehlert"> <span>Doehlert</span></label>
+        <label><input type="radio" name="stKind" value="mixture"> <span data-i18n="k_mixture">Mélange (optionnel)</span></label>
+      </div>
+    </div>
+    <div class="card">
+      <h3 id="stVarTitle"></h3>
+      <div class="opts">
+        <label><span id="stNLabel"></span> <input id="stNVar" class="num small" type="number" min="1" max="25"></label>
+        <span id="stHint" class="hint inline"></span>
+      </div>
+      <div class="table-wrap"><table class="entries" id="tblVars"></table></div>
+    </div>
+    <div class="card">
+      <h3 data-i18n="responses">Réponses</h3>
+      <div class="opts">
+        <label><span data-i18n="n_resp">Nombre de réponses :</span> <input id="stNResp" class="num small" type="number" min="1" max="50"></label>
+      </div>
+      <div class="table-wrap"><table class="entries" id="tblResp"></table></div>
+    </div>
+    <div class="toolbar end"><button class="btn primary" id="btnApply" data-i18n="apply">Appliquer</button></div>
+  </section>
+
+  <!-- ============================== 2. design ============================== -->
+  <section id="design" class="tabpanel" hidden>
+    <div class="card">
+      <div class="opts">
+        <label><span data-i18n="design">Plan :</span> <select id="dsKind" class="sel2"></select></label>
+        <label><input type="checkbox" id="dsRandom"> <span data-i18n="randomize">ordre des essais aléatoire</span></label>
+        <button class="btn primary" id="btnGenerate" data-i18n="generate">Générer le plan</button>
+      </div>
+      <p id="dsInfo" class="hint"></p>
+      <div id="dsParams" class="formgrid"></div>
+    </div>
+    <div class="split2">
+      <div class="card">
+        <h3 data-i18n="coded_matrix">Matrice d'expériences (codée)</h3>
+        <div class="table-wrap tall"><table class="grid" id="tblCoded"></table></div>
+      </div>
+      <div class="card">
+        <h3 data-i18n="real_plan">Plan d'expérimentation (unités réelles)</h3>
+        <div class="table-wrap tall"><table class="grid" id="tblReal"></table></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="opts"><label><span data-i18n="prior_model">Modèle a priori :</span> <select id="dsModel" class="sel2"></select></label></div>
+      <div id="dsReport" class="report-html"></div>
+    </div>
+  </section>
+
+  <!-- ============================== 3. worksheet ============================== -->
+  <section id="sheet" class="tabpanel" hidden>
+    <div class="toolbar">
+      <label><input type="checkbox" id="wsCoded"> <span data-i18n="show_coded">valeurs codées</span></label>
+      <label><input type="checkbox" id="wsOrder"> <span data-i18n="by_order">trier par ordre des essais</span></label>
+      <span class="spacer"></span>
+      <button class="btn small" id="wsAdd" data-i18n="add_run">＋ Essai</button>
+      <button class="btn small" id="wsDel" data-i18n="del_runs">Supprimer les essais cochés</button>
+      <button class="btn small" id="wsRand" data-i18n="rerandom">Nouvel ordre aléatoire</button>
+      <button class="btn small" data-act="importCsv" data-i18n="import_csv">Importer CSV…</button>
+      <button class="btn small" data-act="exportCsv" data-i18n="export_csv">Exporter CSV</button>
+    </div>
+    <p id="wsLabel" class="hint"></p>
+    <div class="table-wrap sheetwrap"><table class="grid sheet" id="tblSheet"></table></div>
+  </section>
+
+  <!-- ============================== 4. analysis ============================== -->
+  <section id="analysis" class="tabpanel" hidden>
+    <div class="split-side">
+      <div class="side">
+        <div class="card">
+          <div class="formgrid one">
+            <label data-i18n="response">Réponse :</label><select id="anResp" class="sel2"></select>
+            <label data-i18n="model">Modèle :</label><select id="anPreset" class="sel2"></select>
+          </div>
+          <p class="hint" data-i18n="terms_hint">Termes du modèle (cocher / décocher) :</p>
+          <div id="anTerms" class="terms"></div>
+        </div>
+        <div class="card">
+          <h3 data-i18n="exp_error">Erreur expérimentale</h3>
+          <label class="line"><input type="checkbox" id="anKnown"> <span data-i18n="use_known">utiliser un écart-type connu</span></label>
+          <div class="formgrid one">
+            <label data-i18n="std_dev">Écart-type :</label><input id="anSigma" class="num" inputmode="decimal">
+            <label data-i18n="dof">Degrés de liberté :</label><input id="anDf" class="num" value="10" inputmode="numeric">
+          </div>
+        </div>
+        <div class="card stack">
+          <button class="btn primary" id="anFit" data-i18n="fit">Ajuster le modèle</button>
+          <button class="btn" id="anFitAll" data-i18n="fit_all">Ajuster toutes les réponses</button>
+          <div class="opts nomargin">
+            <button class="btn" id="anElim" data-i18n="eliminate">Élimination descendante</button>
+            <label>α <input id="anAlpha" class="num small" value="0.05" inputmode="decimal"></label>
+          </div>
+          <button class="btn" data-act="report" data-i18n="export_report">Exporter le rapport (HTML)</button>
+        </div>
+      </div>
+      <div class="card grow"><div id="anReport" class="report-html"></div></div>
+    </div>
+  </section>
+
+  <!-- ============================== 5. graphs ============================== -->
+  <section id="graphs" class="tabpanel" hidden>
+    <div class="split-side">
+      <div class="side">
+        <div class="card">
+          <div class="formgrid one">
+            <label data-i18n="graph">Graphique :</label><select id="grKind" class="sel2"></select>
+            <label data-i18n="response">Réponse :</label><select id="grResp" class="sel2"></select>
+            <label id="grAxLab0">X :</label><select id="grAx0" class="sel2"></select>
+            <label id="grAxLab1">Y :</label><select id="grAx1" class="sel2"></select>
+            <label id="grAxLab2" data-i18n="third">3e :</label><select id="grAx2" class="sel2"></select>
+          </div>
+          <div id="grLevels" class="grp">
+            <div class="opts nomargin">
+              <label><input type="radio" name="grLvMode" value="auto" checked> <span data-i18n="lv_auto">niveaux auto</span></label>
+              <input id="grLevelsN" class="num small" type="number" min="3" max="60" value="12">
+            </div>
+            <div class="opts nomargin">
+              <label><input type="radio" name="grLvMode" value="step"> Min</label>
+              <input id="grVmin" class="num small" inputmode="decimal">
+              <label data-i18n="step">Pas</label> <input id="grVstep" class="num small" inputmode="decimal">
+            </div>
+          </div>
+          <div class="opts nomargin">
+            <label><input type="checkbox" id="grPoints" checked> <span data-i18n="show_points">points</span></label>
+            <label id="grCircleL"><input type="checkbox" id="grCircle" checked> <span data-i18n="circle">cercle</span></label>
+            <label id="grHexL"><input type="checkbox" id="grHex"> <span data-i18n="hexagon">hexagone</span></label>
+          </div>
+        </div>
+        <div class="card">
+          <h3 data-i18n="fixed_values">Valeurs fixées (autres variables)</h3>
+          <div id="grFixed" class="formgrid one"></div>
+          <p class="hint" data-i18n="fixed_hint">Vide = centre du domaine (borne inf. pour un mélange).</p>
+        </div>
+        <div class="card" id="grSub">
+          <div class="subtabs">
+            <button class="subtab active" data-sub="colors" data-i18n="st_colors">Couleurs</button>
+            <button class="subtab" data-sub="limit" data-i18n="st_limit">Limite</button>
+            <button class="subtab" data-sub="zone" data-i18n="st_zone">Zone</button>
+          </div>
+          <div data-subpanel="colors">
+            <div class="formgrid one">
+              <label data-i18n="gradient">Dégradé :</label>
+              <select id="grCmap" class="sel2">
+                <option value="viridis">viridis</option><option value="plasma">plasma</option>
+                <option value="RdYlBu">RdYlBu</option><option value="cividis">cividis</option>
+              </select>
+            </div>
+            <label class="line"><input type="checkbox" id="grLabels" checked> <span data-i18n="labels">valeurs sur les courbes</span></label>
+          </div>
+          <div data-subpanel="limit" hidden>
+            <p class="hint" data-i18n="limit_hint">Limite rouge pour la réponse affichée.</p>
+            <label class="line"><input type="checkbox" id="grLimOn"> <span data-i18n="limit_on">afficher la limite</span></label>
+            <div class="opts nomargin">
+              <select id="grLimDir" class="sel2 small"><option value="gt">Y &gt;</option><option value="lt">Y &lt;</option></select>
+              <input id="grLimVal" class="num" inputmode="decimal">
+            </div>
+            <label class="line"><input type="checkbox" id="grLimShade" checked> <span data-i18n="shade">griser la zone non conforme</span></label>
+          </div>
+          <div data-subpanel="zone" hidden>
+            <label class="line"><input type="checkbox" id="grZoneOn"> <span data-i18n="zone_on">zone acceptable (toutes les conditions)</span></label>
+            <table class="entries" id="tblZone"></table>
+            <button class="btn small" id="grZoneAdd">＋</button>
+            <h4 data-i18n="target_pt">Point cible</h4>
+            <table class="entries" id="tblTarget"></table>
+            <div class="opts nomargin">
+              <button class="btn small" id="grTgAdd">＋</button>
+              <button class="btn small primary" id="grTgPlace" data-i18n="place">Placer</button>
+              <button class="btn small" id="grTgClear" data-i18n="clear">Effacer</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card grow plotcard"><div id="plot" class="plot"></div></div>
+    </div>
+  </section>
+
+  <!-- ============================== 6. optimization ============================== -->
+  <section id="optim" class="tabpanel" hidden>
+    <div class="card">
+      <h3 data-i18n="desir_title">Fonctions de désirabilité (Derringer)</h3>
+      <div class="table-wrap"><table class="entries" id="tblGoals"></table></div>
+      <p class="hint" data-i18n="goals_hint"></p>
+      <div class="toolbar end"><button class="btn primary" id="opRun" data-i18n="find_opt">Trouver l'optimum</button></div>
+    </div>
+    <div class="card">
+      <h3 data-i18n="pred_title">Prédiction en un point (unités réelles)</h3>
+      <div class="table-wrap"><table class="entries" id="tblPoint"></table></div>
+      <div class="toolbar end"><button class="btn" id="opPredict" data-i18n="predict">Prédire</button></div>
+    </div>
+    <div class="card"><div id="opOut" class="report-html"></div></div>
+  </section>
+
+  <section id="help" class="tabpanel" hidden>
+    <div class="card helptext" id="helpText"></div>
+  </section>
+</main>
+
+<div id="loader" class="loader">
+  <div class="loader-box">
+    <div class="spinner"></div>
+    <div id="loaderText">Chargement…</div>
+    <div class="hint" data-i18n="first_load">Le premier chargement télécharge Python (≈ 20 Mo) ; ensuite il est en cache.</div>
+    <button id="btnStop2" class="btn danger small" hidden data-i18n="stop">Stop</button>
+  </div>
+</div>
+<div id="dialog" class="loader" hidden>
+  <div class="loader-box"><div id="dialogText" class="dlgtext"></div>
+    <div class="dlgbtns"><button class="btn" id="dlgCancel">Annuler</button><button class="btn primary" id="dlgOk">OK</button></div></div>
+</div>
+<div id="toast" class="toast" hidden></div>
+<footer id="status" class="status">…</footer>
+<input type="file" id="fileInput" hidden>
+<script src="app.js"></script>
+</body>
+</html>
