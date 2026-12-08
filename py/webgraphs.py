@@ -11,8 +11,23 @@ from johndoe.core.optimize import overall_desirability, process_bounds
 
 SQ3 = np.sqrt(3) / 2
 GRID = "#eceff4"
-COLORSCALES = {"viridis": ("Viridis", False), "plasma": ("Plasma", False), "RdYlBu": ("RdYlBu", False),
-               "cividis": ("Cividis", False), "magma_r": ("Magma", True)}
+
+def _scale(colors):
+    n = len(colors) - 1
+    return [[i / n, c] for i, c in enumerate(colors)]
+
+
+# plotly.js only knows Viridis / Cividis by name: the matplotlib maps are given explicitly
+COLORSCALES = {
+    "viridis": ("Viridis", False),
+    "plasma": (_scale(["#0d0887", "#46039f", "#7201a8", "#9c179e", "#bd3786", "#d8576b", "#ed7953",
+                       "#fb9f3a", "#fdca26", "#f0f921"]), False),
+    "RdYlBu": (_scale(["#a50026", "#d73027", "#f46d43", "#fdae61", "#fee090", "#ffffbf", "#e0f3f8",
+                       "#abd9e9", "#74add1", "#4575b4", "#313695"]), False),
+    "cividis": ("Cividis", False),
+    "magma_r": (_scale(["#000004", "#180f3d", "#440f76", "#721f81", "#9e2f7f", "#cd4071", "#f1605d",
+                        "#fd9668", "#feca8d", "#fcfdbf"]), True),
+}
 NEEDS_FIT = {"contour", "surface", "coef", "pareto", "halfnormal", "main", "interaction", "obs_pred",
              "resid_pred", "resid_order", "resid_normal", "ternary", "trace"}
 
@@ -214,9 +229,34 @@ class Plotter:
         return tr
 
     def mask_heat(self, x, y, mask, color, opacity):
-        return {"type": "heatmap", "x": x, "y": y, "z": np.where(mask, 1.0, np.nan),
-                "colorscale": [[0, color], [1, color]], "showscale": False, "opacity": opacity,
-                "hoverinfo": "skip", "zsmooth": False, "zmin": 0, "zmax": 2}
+        """Shade the region where mask is True. Drawn as a contour trace: plotly always
+        draws heatmaps below contour traces, so a heatmap would be hidden by the map."""
+        h = color.lstrip("#")
+        rgba = f"rgba({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)},{opacity})"
+        clear = "rgba(0,0,0,0)"
+        return {"type": "contour", "x": x, "y": y, "z": mask.astype(float), "zmin": 0, "zmax": 1,
+                "autocontour": False, "contours": {"start": 0.5, "end": 0.5, "size": 1, "coloring": "fill",
+                                                   "showlines": False},
+                "colorscale": [[0, clear], [0.5, clear], [0.5, rgba], [1, rgba]],
+                "line": {"width": 0}, "showscale": False, "hoverinfo": "skip", "showlegend": False}
+
+    def mask_field(self, x, y, f, level, shade_above, color, opacity):
+        """Shade the region f > level (shade_above) or f < level, with a smooth boundary.
+        Returns None when nothing is shaded."""
+        fmin, fmax = float(np.nanmin(f)), float(np.nanmax(f))
+        if not fmin < level < fmax:
+            everywhere = (fmin >= level) if shade_above else (fmax <= level)
+            return self.mask_heat(x, y, np.ones(np.shape(f), bool), color, opacity) if everywhere else None
+        h = color.lstrip("#")
+        rgba = f"rgba({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)},{opacity})"
+        clear = "rgba(0,0,0,0)"
+        lo, hi = (clear, rgba) if shade_above else (rgba, clear)
+        p = (level - fmin) / (fmax - fmin)
+        return {"type": "contour", "x": x, "y": y, "z": f, "zmin": fmin, "zmax": fmax, "autocontour": False,
+                "contours": {"start": level, "end": level, "size": fmax - fmin, "coloring": "fill",
+                             "showlines": False},
+                "colorscale": [[0, lo], [p, lo], [p, hi], [1, hi]],
+                "line": {"width": 0}, "showscale": False, "hoverinfo": "skip", "showlegend": False}
 
     def line_contour(self, x, y, F, level, color, width, name=None, label=True):
         return {"type": "contour", "x": x, "y": y, "z": F, "showscale": False, "hoverinfo": "skip",
@@ -264,7 +304,8 @@ class Plotter:
                                      "line": {"color": "#145a32", "width": 1}},
                           "name": self.T("Mean"), "showlegend": False})
         off = np.linspace(-0.14, 0.14, len(y)) if len(y) > 1 else np.array([0.0])
-        self.data.append({"type": "scatter", "x": 1.0 + off, "y": y, "mode": "markers+text",
+        if self.opt("points", True):
+            self.data.append({"type": "scatter", "x": 1.0 + off, "y": y, "mode": "markers+text",
                           "text": [str(int(r)) for r in runs], "textposition": "top right",
                           "textfont": {"size": 10, "color": "#222"},
                           "marker": {"color": "#d62728", "size": 8, "line": {"color": "white", "width": 0.7}},
@@ -339,6 +380,11 @@ class Plotter:
                               "hovertemplate": "run %{text}<br>%{x:.4g}, %{y:.4g}<extra></extra>"})
         self.layout["xaxis"]["range"] = [float(x.min()), float(x.max())]
         self.layout["yaxis"]["range"] = [float(y.min()), float(y.max())]
+        # square plotting area whatever the units of the two factors
+        xs, ys = float(x.max() - x.min()), float(y.max() - y.min())
+        if xs > 0 and ys > 0:
+            self.layout["yaxis"].update({"scaleanchor": "x", "scaleratio": xs / ys, "constrain": "domain"})
+            self.layout["xaxis"]["constrain"] = "domain"
         self.layout["legend"] = {"x": 0.99, "y": 0.01, "xanchor": "right", "yanchor": "bottom",
                                  "bgcolor": "rgba(255,255,255,0.85)"}
         self.layout["square"] = True
@@ -374,9 +420,9 @@ class Plotter:
         cond = lim.get("dir", "gt")
         sign = ">" if cond == "gt" else "<"
         if lim.get("shade", True):
-            bad = (F < val) if cond == "gt" else (F > val)
-            if np.any(bad):
-                self.data.append(self.mask_heat(x, y, bad, "#333333", 0.35))
+            tr = self.mask_field(x, y, F, val, cond != "gt", "#333333", 0.35)
+            if tr:
+                self.data.append(tr)
         if fmin <= val <= fmax:
             self.data.append(self.line_contour(x, y, F, val, "red", 2.4,
                                                f"{self.T('Limit')} {sign} {fnum(val, 4)}"))
@@ -410,19 +456,23 @@ class Plotter:
                 raise ValueError(f"'{r}' (#{n + 1}): limit?")
             cond = row.get("cond", "gt")
             pred = self.fits(r).predict(Z)[0].reshape(shape)
-            crit.append((r, cond, val, (pred > val) if cond == "gt" else (pred < val)))
+            span = max(float(np.nanmax(pred) - np.nanmin(pred)), 1e-12)
+            # normalised margin: > 0 where the criterion is met (continuous -> smooth boundary)
+            crit.append((r, cond, val, ((pred - val) if cond == "gt" else (val - pred)) / span))
         if not crit:
             raise ValueError(self.T("Tick at least one response in the Zone tab."))
-        ok = np.ones(shape, bool)
+        margin = np.full(shape, np.inf)
         desc = []
         for r, cond, val, m in crit:
-            ok &= m
+            margin = np.minimum(margin, m)
             desc.append(f"{r} {'>' if cond == 'gt' else '<'} {fnum(val, 3)}")
-        if np.any(~ok):
-            self.data.append(self.mask_heat(x, y, ~ok, "#555555", 0.35))
-        if np.any(ok):
-            self.data.append(self.mask_heat(x, y, ok, "#2ecc71", 0.28))
-            self.data.append(self.line_contour(x, y, ok.astype(float), 0.5, "#1e8449", 2.2, label=False))
+        ok = margin > 0
+        for tr in (self.mask_field(x, y, margin, 0.0, False, "#555555", 0.35),
+                   self.mask_field(x, y, margin, 0.0, True, "#2ecc71", 0.28)):
+            if tr:
+                self.data.append(tr)
+        if np.any(ok) and np.any(~ok):
+            self.data.append(self.line_contour(x, y, margin, 0.0, "#1e8449", 2.2, label=False))
         n = len(crit)
         txt = (f"<b>{self.T('Acceptable zone')} ({n} {self.T('criteria' if n > 1 else 'criterion')}) :</b>\n"
                + self.T(" and ").join(desc)
@@ -477,7 +527,7 @@ class Plotter:
                               "marker": {"color": "red", "size": 4}, "name": self.T("experiments")})
         self.layout["scene"] = {"xaxis": {"title": {"text": p.var_label(i)}},
                                 "yaxis": {"title": {"text": p.var_label(j)}},
-                                "zaxis": {"title": {"text": self.resp_title()}}}
+                                "zaxis": {"title": {"text": self.resp_title()}}, "aspectmode": "cube"}
         self.layout["margin"] = {"l": 10, "r": 10, "t": 50, "b": 10}
 
     def plot_variance(self, fit):

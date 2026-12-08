@@ -203,34 +203,36 @@ def design_specs(p):
     else:
         all_specs, allowed = process_designs(p.k), {"full2", "frac", "general"}
     specs = [s for s in all_specs if allowed is None or s[0] in allowed] or all_specs
+    if kind == "mcf":  # no center points for the factorial matrices (MCF)
+        specs = [(key, lab, [pp for pp in params if pp[0] != "center"]) for key, lab, params in specs]
     return specs
 
 
 def build_design(p, key, v):
     k = p.k
     if key == "full2":
-        return D.design_full_factorial(k, int(v["center"]), int(v["reps"]))
+        return D.design_full_factorial(k, int(v.get("center", 0)), int(v["reps"]))
     if key == "frac":
         gens = [g.strip() for g in str(v["gens"]).split(",") if g.strip()]
         if not gens:
-            return D.design_full_factorial(k, int(v["center"]), int(v["reps"]))
-        return D.design_fractional(k, gens, int(v["center"]), int(v["reps"]))
+            return D.design_full_factorial(k, int(v.get("center", 0)), int(v["reps"]))
+        return D.design_fractional(k, gens, int(v.get("center", 0)), int(v["reps"]))
     if key == "pb":
-        return D.design_plackett_burman(k, int(v["N"]), int(v["center"]))
+        return D.design_plackett_burman(k, int(v["N"]), int(v.get("center", 0)))
     if key == "general":
         lv = [int(x) for x in str(v["levels"]).replace(";", ",").split(",") if x.strip()]
         if len(lv) != k or min(lv) < 2:
             raise ValueError(f"Give {k} numbers of levels (each >= 2)")
-        return D.design_general_factorial(lv, int(v["center"]))
+        return D.design_general_factorial(lv, int(v.get("center", 0)))
     if key == "ccd":
         pfr = int(v["p"])
         gens = D.default_generators(k, pfr) if pfr else []
-        return D.design_central_composite(k, v["alpha"], int(v["center"]), gens,
+        return D.design_central_composite(k, v["alpha"], int(v.get("center", 0)), gens,
                                           float(v["custom_alpha"]), bool(v["inscribed"]))
     if key == "bb":
-        return D.design_box_behnken(k, int(v["center"]))
+        return D.design_box_behnken(k, int(v.get("center", 0)))
     if key == "doehlert":
-        return D.design_doehlert(k, int(v["center"]))
+        return D.design_doehlert(k, int(v.get("center", 0)))
     if key == "lhs":
         return D.design_lhs(k, int(v["N"]))
     if key == "dopt":
