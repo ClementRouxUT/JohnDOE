@@ -243,6 +243,10 @@ class Plotter:
     def mask_field(self, x, y, f, level, shade_above, color, opacity):
         """Shade the region f > level (shade_above) or f < level, with a smooth boundary.
         Returns None when nothing is shaded."""
+        if not shade_above:
+            # plotly fills the region above a single level reliably, but not the one below:
+            # shading f < level is drawn as shading -f > -level
+            f, level, shade_above = -np.asarray(f, float), -level, True
         fmin, fmax = float(np.nanmin(f)), float(np.nanmax(f))
         if not fmin < level < fmax:
             everywhere = (fmin >= level) if shade_above else (fmax <= level)
