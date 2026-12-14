@@ -1,7 +1,7 @@
 /* JohnDOE web — user interface. All calculations run in worker.js (Python/Pyodide).
    The study (.jdoe dictionary) lives here and is sent with every call. */
 "use strict";
-const VERSION = "1.0.1";
+const VERSION = "1.0.2";
 const STORE_KEY = "johndoe-web-state-v1";
 const LANG_KEY = "johndoe-lang";
 const MODES = ["mcf", "doehlert", "mixture"];
